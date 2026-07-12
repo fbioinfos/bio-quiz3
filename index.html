@@ -539,18 +539,27 @@
       return q;
     }
 
-    // Extract 答案 and 解析 for all other types
+    // Extract 答案 and 解析 before truncating remaining
     let remaining = text;
-    const ansRe = remaining.match(/答案[：:]\s*([^\n]+?)(?=解析[：:]|\n|$)/);
-    if (ansRe) {
-      q.answer = ansRe[1].trim();
-      remaining = remaining.substring(0, ansRe.index).trim();
+    // First, find 答案 in the full text
+    const ansMatch = remaining.match(/答案[：:]\s*([^\n]+)/);
+    if (ansMatch) {
+      q.answer = ansMatch[1].trim();
     }
-
-    const expRe = remaining.match(/解析[：:]\s*([\s\S]*)$/);
-    if (expRe) {
-      q.explanation = expRe[1].trim();
-      remaining = remaining.substring(0, expRe.index).trim();
+    // Then find 解析 (may come after 答案, on same or next line)
+    const expMatch = remaining.match(/解析[：:]\s*([^\n]+(?:\n[^\n]+)*?)\s*$/);
+    if (expMatch) {
+      q.explanation = expMatch[1].trim();
+    }
+    // Now truncate remaining to before the first answer marker
+    const ansPos = remaining.search(/答案[：:]/);
+    if (ansPos >= 0) {
+      remaining = remaining.substring(0, ansPos).trim();
+    }
+    // Also truncate any trailing 解析 text (if no 答案 marker)
+    const expPos = remaining.search(/解析[：:]/);
+    if (expPos >= 0) {
+      remaining = remaining.substring(0, expPos).trim();
     }
 
     if (type === 'choice') {
@@ -584,23 +593,25 @@
         q.stem = remaining;
       }
     } else if (type === 'true-false') {
-      q.stem = remaining.replace(/\([\s\S]*?\)$/, '').trim(); // strip trailing ()
+      q.stem = remaining.replace(/\([\s\S]*?\)$/, '').trim();
     } else if (type === 'short-answer') {
-      // The entire content is the answer (no 答案: marker)
+      // No 答案: marker — try to separate stem from answer
+      q.stem = '';
       q.answer = remaining;
-      q.stem = ''; // will be set from the first line or cleaned
-      // Try to separate: first sentence/line is the question, rest is answer
       const lines = remaining.split('\n').filter(s => s.trim());
       if (lines.length >= 2) {
         q.stem = lines[0].trim();
         q.answer = lines.slice(1).join('\n').trim();
       } else {
-        // Single line — it's all answer, generate a default stem
-        q.stem = '题目内容与答案合并，见下方：';
-        q.answer = remaining;
+        const numMatch = remaining.match(/[（(]\d+[）)]/);
+        if (numMatch && numMatch.index > 4) {
+          q.stem = remaining.substring(0, numMatch.index).trim();
+          q.answer = remaining.substring(numMatch.index).trim();
+        } else {
+          q.stem = '题目：';
+        }
       }
-    } else {
-      // fill-blank: remaining is stem
+    } else if (type === 'fill-blank') {
       q.stem = remaining;
     }
 
