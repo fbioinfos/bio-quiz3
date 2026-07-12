@@ -963,6 +963,8 @@
       $('fill-input').focus();
     } else if (q.type === 'true-false') {
       $('q-tf').style.display = 'block';
+      const tfBtns = $('q-tf').querySelectorAll('.tf-btn');
+      tfBtns.forEach(b => { b.disabled = false; b.className = 'tf-btn'; });
     } else if (q.type === 'short-answer' || q.type === 'glossary') {
       $('q-reveal').style.display = 'block';
     }
