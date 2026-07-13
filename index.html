@@ -500,7 +500,7 @@
   function parseQuestionsOfType(content, type) {
     const questions = [];
     // Also split on full-width period
-    const numRe = /(\d+)[\.\．]\s*/g;
+    const numRe = /(?:^|\n)(\d+)[\.\．]\s*/g;
     const blocks = [];
     let lastIdx = 0, lastNum = '';
     let m;
